@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.github.agylauncher"
-version = "1.0.1"
+version = "1.0.2"
 
 repositories {
     mavenCentral()
@@ -33,14 +33,14 @@ intellijPlatform {
     pluginConfiguration {
         id = "com.github.liliangan.agylauncher"
         name = "Agy Launcher"
-        version = "1.0.1"
+        version = "1.0.2"
         description = """
             <p><strong>Unofficial launcher for Antigravity CLI (<code>agy</code>).</strong> Launch <code>agy</code> inside JetBrains IDE's built-in Terminal and send file, line-range, or diagnostic references directly from context menus. Supports English and Simplified Chinese (<code>zh_CN</code>).</p>
             <h3>Features</h3>
             <ul>
               <li><strong>One-click / Shortcut Launch</strong>: Open or focus the Antigravity Terminal tab via the toolbar icon, <em>Tools &rarr; Agy Launcher</em>, or shortcut (<code>Alt + Shift + A</code> on Windows/Linux, <code>Option + Shift + A</code> on macOS).</li>
-              <li><strong>Send File &amp; Line References</strong>: Right-click files in Project View, Editor, or Editor Tabs (or press <code>Alt + Shift + S</code> on Windows/Linux, <code>Option + Shift + S</code> on macOS) to send the file path and selected line range (e.g. <code>#L10-L25</code>) to the active Antigravity terminal.</li>
-              <li><strong>Send Diagnostic / Error</strong>: Right-click on a line with errors or warnings in the Editor (or press <code>Alt + Shift + D</code> on Windows/Linux, <code>Option + Shift + D</code> on macOS) to send the file path, line number, and diagnostic message (e.g. <code>src/api/user.ts#L42 [TS2322: ...]</code>).</li>
+              <li><strong>Send File &amp; Line References</strong>: Right-click files in Project View, Editor, or Editor Tabs (or press <code>Alt + Shift + S</code> on Windows/Linux, <code>Option + Shift + S</code> on macOS) to send the file path and selected line range (e.g. <code>:10-25</code>) to the active Antigravity terminal.</li>
+              <li><strong>Send Diagnostic / Error</strong>: Right-click on a line with errors or warnings in the Editor (or press <code>Alt + Shift + D</code> on Windows/Linux, <code>Option + Shift + D</code> on macOS) to send the file path, line number, and diagnostic message (e.g. <code>src/api/user.ts:42 [TS2322: ...]</code>).</li>
               <li><strong>Status Bar Context, Cache &amp; Quota Monitor</strong>: Passively monitors the <code>Antigravity</code> terminal and <code>statusLine</code> telemetry in two stacked rows: the top row shows context usage and cache hit rate (<code>Ctx --% | Cache --%</code>), and the second row shows the 5h and weekly remaining quota (<code>5h Quota --% | Weekly --%</code>). Features <code>⚠️</code> alerts for high context (<code>&gt;= 80%</code>) or low quota (<code>&lt;= 20%</code>), hover tooltip with all quota pools and reset countdowns, left-click <code>/context</code> refresh with auto-close, and right-click actions menu (<code>/context</code> &amp; <code>/compact</code>).</li>
               <li><strong>Customizable Settings</strong>: Configure the <code>agy</code> executable path, default CLI arguments, terminal tab title, <code>@</code> prefix, relative paths, auto-launch, and status bar monitor options under <em>Settings &rarr; Tools &rarr; Agy Launcher</em>.</li>
               <li><strong>Bilingual UI</strong>: Automatically follows the IDE language (English / Simplified Chinese).</li>
@@ -75,6 +75,11 @@ intellijPlatform {
             <p>All shortcuts can be customized in <em>Settings &rarr; Keymap &rarr; Plugins &rarr; Agy Launcher</em>.</p>
         """.trimIndent()
         changeNotes = """
+            <h3>1.0.2</h3>
+            <ul>
+              <li>Changed sent file and diagnostic line suffix format from <code>#L10-L25</code> to <code>:10-25</code> (and <code>:42</code> for single lines) to align with native IDE terminal hyperlink navigation, and trimmed trailing empty line selections.</li>
+              <li>Wrapped inserted references and diagnostics with Bracketed Paste sequences when enabled in the active terminal to prevent character-by-character redraw flicker.</li>
+            </ul>
             <h3>1.0.1</h3>
             <ul>
               <li>Show the status bar metrics widget only after launching Antigravity via the plugin, and automatically hide it &amp; stop polling when the terminal tab is closed.</li>

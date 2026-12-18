@@ -7,6 +7,8 @@ import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.ui.content.Content
+import com.jediterm.terminal.TerminalMode
+import com.jediterm.terminal.model.JediTerminal
 import org.jetbrains.plugins.terminal.ShellTerminalWidget
 import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
 import org.jetbrains.plugins.terminal.TerminalToolWindowManager
@@ -75,7 +77,7 @@ class AgyTerminalService(private val project: Project) {
                 manager.toolWindow?.contentManager?.setSelectedContent(existingContent, true)
                 val widget = TerminalToolWindowManager.getWidgetByContent(existingContent)
                 if (widget is ShellTerminalWidget) {
-                    writeRawToTty(widget, text)
+                    writeTextAsPaste(widget, text)
                 }
             }
             return
@@ -96,7 +98,7 @@ class AgyTerminalService(private val project: Project) {
             ApplicationManager.getApplication().executeOnPooledThread {
                 Thread.sleep(1200)
                 ApplicationManager.getApplication().invokeLater {
-                    writeRawToTty(widget, text)
+                    writeTextAsPaste(widget, text)
                 }
             }
         } catch (e: IOException) {
@@ -183,6 +185,28 @@ class AgyTerminalService(private val project: Project) {
     }
 
     /**
+     * 向终端写入待插入输入框的文本；若终端已启用 Bracketed Paste 模式，则使用粘贴转义序列包裹，
+     * 避免长路径被当成高频逐字按键输入导致终端局部重绘抖动。
+     */
+    private fun writeTextAsPaste(widget: ShellTerminalWidget, text: String) {
+        val payload = if (isBracketedPasteEnabled(widget)) {
+            val sanitized = text.replace(BRACKETED_PASTE_END, "")
+            "$BRACKETED_PASTE_START$sanitized$BRACKETED_PASTE_END"
+        } else {
+            text
+        }
+        writeRawToTty(widget, payload)
+    }
+
+    /**
+     * 检测目标终端当前是否处于 Bracketed Paste 模式，避免在普通 Shell 或启动过渡期误发控制序列。
+     */
+    private fun isBracketedPasteEnabled(widget: ShellTerminalWidget): Boolean {
+        val terminal = widget.terminal
+        return terminal is JediTerminal && terminal.isModelEnabled(TerminalMode.BracketedPasteMode)
+    }
+
+    /**
      * 将原始文本写入终端 TTY 连接。
      */
     private fun writeRawToTty(widget: ShellTerminalWidget, text: String) {
@@ -199,6 +223,12 @@ class AgyTerminalService(private val project: Project) {
     }
 
     companion object {
+        /** 终端 Bracketed Paste 起始控制序列 */
+        private const val BRACKETED_PASTE_START = "\u001B[200~"
+
+        /** 终端 Bracketed Paste 结束控制序列 */
+        private const val BRACKETED_PASTE_END = "\u001B[201~"
+
         /**
          * 获取项目级的终端管理服务实例。
          */

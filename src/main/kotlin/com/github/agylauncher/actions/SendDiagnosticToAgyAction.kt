@@ -93,11 +93,7 @@ class SendDiagnosticToAgyAction : AnAction(), DumbAware {
 
         val startOffset = document.getLineStartOffset(startLine)
         val endOffset = document.getLineEndOffset(endLine)
-        val lineSuffix = if (startLine == endLine) {
-            "#L${startLine + 1}"
-        } else {
-            "#L${startLine + 1}-L${endLine + 1}"
-        }
+        val lineSuffix = AgyFileRefFormatter.formatLineSuffix(startLine + 1, endLine + 1)
         return TargetLineRange(startOffset, endOffset, lineSuffix)
     }
 

@@ -6,6 +6,7 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.vfs.VirtualFile
 
@@ -41,14 +42,7 @@ class SendFileRefToAgyAction : AnAction(), DumbAware {
 
         val formattedRefs = files.map { file ->
             val lineSuffix = if (files.size == 1 && editor != null && settings.includeLineNumbers) {
-                val selectionModel = editor.selectionModel
-                if (selectionModel.hasSelection()) {
-                    val startLine = editor.document.getLineNumber(selectionModel.selectionStart) + 1
-                    val endLine = editor.document.getLineNumber(selectionModel.selectionEnd) + 1
-                    if (startLine == endLine) "#L$startLine" else "#L$startLine-L$endLine"
-                } else {
-                    ""
-                }
+                resolveLineSuffix(editor)
             } else {
                 ""
             }
@@ -59,6 +53,28 @@ class SendFileRefToAgyAction : AnAction(), DumbAware {
         val finalPayload = AgyFileRefFormatter.applyTrailingSpace(joined, settings)
 
         AgyTerminalService.getInstance(project).sendTextToAgy(finalPayload)
+    }
+
+    /**
+     * 解析编辑器当前选中区域对应的行号后缀；若选区恰好结束于下一行行首则不计入该空行。
+     */
+    private fun resolveLineSuffix(editor: Editor): String {
+        val selectionModel = editor.selectionModel
+        if (!selectionModel.hasSelection()) {
+            return ""
+        }
+        val document = editor.document
+        val startLineZeroBased = document.getLineNumber(selectionModel.selectionStart)
+        val selectionEnd = selectionModel.selectionEnd
+        val rawEndLineZeroBased = document.getLineNumber(selectionEnd)
+        val endLineZeroBased = if (rawEndLineZeroBased > startLineZeroBased &&
+            selectionEnd == document.getLineStartOffset(rawEndLineZeroBased)
+        ) {
+            rawEndLineZeroBased - 1
+        } else {
+            rawEndLineZeroBased
+        }
+        return AgyFileRefFormatter.formatLineSuffix(startLineZeroBased + 1, endLineZeroBased + 1)
     }
 
     /**

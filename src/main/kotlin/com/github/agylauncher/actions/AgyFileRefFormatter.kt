@@ -31,6 +31,17 @@ object AgyFileRefFormatter {
     }
 
     /**
+     * 将 1-based 起止行号格式化为终端可直接点击跳转的冒号行号后缀（如 `:12` 或 `:10-25`）。
+     */
+    fun formatLineSuffix(startLine: Int, endLine: Int): String {
+        return if (startLine == endLine) {
+            ":$startLine"
+        } else {
+            ":$startLine-$endLine"
+        }
+    }
+
+    /**
      * 按配置决定是否在发送文本末尾追加空格。
      */
     fun applyTrailingSpace(text: String, settings: AgySettingsState): String =
