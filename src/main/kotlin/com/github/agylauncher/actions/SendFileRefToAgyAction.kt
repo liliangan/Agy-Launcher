@@ -6,7 +6,6 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
-import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.vfs.VirtualFile
 
@@ -40,41 +39,23 @@ class SendFileRefToAgyAction : AnAction(), DumbAware {
         val settings = AgySettingsState.getInstance()
         val editor = e.getData(CommonDataKeys.EDITOR)
 
-        val formattedRefs = files.map { file ->
-            val lineSuffix = if (files.size == 1 && editor != null && settings.includeLineNumbers) {
-                resolveLineSuffix(editor)
+        val formattedRefs = if (files.size == 1 && editor != null && settings.includeLineNumbers) {
+            val selectionRanges = AgyFileRefFormatter.resolveSelectionLineRanges(editor)
+            if (selectionRanges.isNotEmpty()) {
+                selectionRanges.map { range ->
+                    AgyFileRefFormatter.formatReference(project, files.first(), settings, range.lineSuffix)
+                }
             } else {
-                ""
+                listOf(AgyFileRefFormatter.formatReference(project, files.first(), settings))
             }
-            AgyFileRefFormatter.formatReference(project, file, settings, lineSuffix)
+        } else {
+            files.map { file -> AgyFileRefFormatter.formatReference(project, file, settings) }
         }
 
         val joined = formattedRefs.joinToString(" ")
         val finalPayload = AgyFileRefFormatter.applyTrailingSpace(joined, settings)
 
         AgyTerminalService.getInstance(project).sendTextToAgy(finalPayload)
-    }
-
-    /**
-     * 解析编辑器当前选中区域对应的行号后缀；若选区恰好结束于下一行行首则不计入该空行。
-     */
-    private fun resolveLineSuffix(editor: Editor): String {
-        val selectionModel = editor.selectionModel
-        if (!selectionModel.hasSelection()) {
-            return ""
-        }
-        val document = editor.document
-        val startLineZeroBased = document.getLineNumber(selectionModel.selectionStart)
-        val selectionEnd = selectionModel.selectionEnd
-        val rawEndLineZeroBased = document.getLineNumber(selectionEnd)
-        val endLineZeroBased = if (rawEndLineZeroBased > startLineZeroBased &&
-            selectionEnd == document.getLineStartOffset(rawEndLineZeroBased)
-        ) {
-            rawEndLineZeroBased - 1
-        } else {
-            rawEndLineZeroBased
-        }
-        return AgyFileRefFormatter.formatLineSuffix(startLineZeroBased + 1, endLineZeroBased + 1)
     }
 
     /**

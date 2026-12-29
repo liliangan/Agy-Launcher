@@ -41,6 +41,9 @@ class AgySettingsState : PersistentStateComponent<AgySettingsState> {
     /** 未检测到目标终端标签页时是否自动启动 agy */
     var autoStartIfNotRunning: Boolean = true
 
+    /** 发送引用或诊断后是否自动将焦点切换到 Antigravity 终端 */
+    var focusTerminalOnSend: Boolean = true
+
     /** 是否在底部状态栏展示上下文、命中缓存与额度监控 */
     var showStatusBarMetrics: Boolean = true
 

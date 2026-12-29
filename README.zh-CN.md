@@ -7,10 +7,12 @@ Antigravity CLI（`agy`）的非官方 IDE 辅助启动插件。在 JetBrains ID
 ## 主要功能
 
 - **一键 / 快捷键启动**：通过主工具栏图标、顶部菜单 **Tools -> Agy Launcher**（或中文界面 **工具 -> Agy Launcher**），或快捷键（Windows/Linux：`Alt + Shift + A`，macOS：`Option + Shift + A`）打开或聚焦 Antigravity 终端标签页。
+- **快捷提问浮窗（Quick Ask）**：按 `Alt + Shift + Q`（macOS：`Option + Shift + Q`）在编辑器内呼出轻量提问框，自动附带当前文件/选区行号引用，内置「解释代码 / 修复问题 / 代码审查 / 生成单测」预设，按 `Enter` 直接提交执行。
 - **发送文件与行号引用**：在项目视图（Project View）、编辑器（Editor）或编辑器标签页右键菜单中点击发送（或按 Windows/Linux：`Alt + Shift + S`，macOS：`Option + Shift + S`），将文件路径及选中行号范围（如 `:10-25`）写入 Antigravity 终端。
-- **发送报错 / 诊断信息**：在编辑器报错或警告行右键菜单触发（或按 Windows/Linux：`Alt + Shift + D`，macOS：`Option + Shift + D`），将文件路径、行号及完整报错信息（如 `src/api/user.ts:42 [TS2322: ...]`）一次性发入终端输入框。
+- **报错诊断发送与 Alt+Enter 快速修复**：在编辑器报错或警告波浪线上按 `Alt + Enter`（macOS：`Option + Enter`）可直接选择「交给 Antigravity 修复此问题」并自动提交；也支持右键发送当前行报错（`Alt + Shift + D` / `Option + Shift + D`）或一键汇总发送当前文件全部报错。
+- **发送控制台 / 终端报错日志**：在 Run / Debug / Build 控制台（含 Vite / npm PTY 控制台）或内置终端标签页选中报错输出或堆栈，右键或按 `Alt + Shift + L`（macOS：`Option + Shift + L`）即可清理 ANSI 控制符并以代码块形式发送至 Antigravity；对具名运行控制台与自定义终端自动附带简洁来源标识，默认本地终端保持纯净。
 - **状态栏上下文、命中缓存与额度监控**：在底部状态栏以两行堆叠形式展示：第一行实时显示上下文占用率与命中缓存（中文：`上下文 --% | 命中缓存 --%`，英文：`Ctx --% | Cache --%`），第二行独立显示当前模型对应的 5h 剩余额度与周剩余额度（`5h额度 --% | 周额度 --%` / `5h Quota --% | Weekly --%`）；上下文达 `80%` 以上或额度低于 `20%` 时显示 `⚠️` 预警，鼠标悬停可查看全部配额池详情及刷新倒计时，左键刷新 `/context` 并自动关闭弹窗，右键可弹出菜单一键执行 `/compact` 压缩。
-- **可自定义设置**：可在 **Settings -> Tools -> Agy Launcher** 中配置 `agy` 可执行文件路径、默认启动参数、终端标签页标题、`@` 前缀、相对路径、行号附带、末尾空格、自动拉起及状态栏监控开关。
+- **可自定义设置**：可在 **Settings -> Tools -> Agy Launcher** 中配置 `agy` 可执行文件路径、默认启动参数、终端标签页标题、`@` 前缀、相对路径、行号附带、末尾空格、自动拉起、发送后是否切换焦点及状态栏监控开关。
 - **中英文双语界面**：随 IDE 语言环境自动切换英文或简体中文。
 
 ## 快捷键
@@ -18,7 +20,10 @@ Antigravity CLI（`agy`）的非官方 IDE 辅助启动插件。在 JetBrains ID
 | 功能 | Windows / Linux | macOS |
 | --- | --- | --- |
 | 启动 / 聚焦 Antigravity CLI | `Alt + Shift + A` | `Option + Shift + A` |
+| 快速提问 Antigravity（Quick Ask） | `Alt + Shift + Q` | `Option + Shift + Q` |
 | 发送文件引用到 Antigravity | `Alt + Shift + S` | `Option + Shift + S` |
 | 发送报错 / 诊断信息到 Antigravity | `Alt + Shift + D` | `Option + Shift + D` |
+| 发送控制台 / 终端选中日志到 Antigravity | `Alt + Shift + L` | `Option + Shift + L` |
+| 报错行快速修复（Intention） | `Alt + Enter` | `Option + Enter` |
 
 所有快捷键均可在 **Settings -> Keymap -> Plugins -> Agy Launcher** 中自定义。

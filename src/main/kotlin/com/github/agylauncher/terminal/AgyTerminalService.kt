@@ -5,8 +5,10 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.ui.content.Content
+import com.intellij.util.concurrency.AppExecutorUtil
 import com.jediterm.terminal.TerminalMode
 import com.jediterm.terminal.model.JediTerminal
 import org.jetbrains.plugins.terminal.ShellTerminalWidget
@@ -14,6 +16,7 @@ import org.jetbrains.plugins.terminal.TerminalToolWindowFactory
 import org.jetbrains.plugins.terminal.TerminalToolWindowManager
 import java.io.IOException
 import java.lang.ref.WeakReference
+import java.util.concurrent.TimeUnit
 
 /**
  * Antigravity 内置终端管理服务。
@@ -62,9 +65,14 @@ class AgyTerminalService(private val project: Project) {
     }
 
     /**
-     * 向 Antigravity 终端写入文本；若未启动且配置允许自动拉起，则先启动 CLI 再延迟写入。
+     * 向 Antigravity 终端写入文本；支持控制是否切换焦点至终端，以及写入后是否自动发送回车提交。
+     * 若目标终端尚未启动且配置允许自动拉起，则先启动 CLI 并等待主提示符就绪后再写入。
      */
-    fun sendTextToAgy(text: String) {
+    fun sendTextToAgy(
+        text: String,
+        focusTerminal: Boolean = AgySettingsState.getInstance().focusTerminalOnSend,
+        autoSubmit: Boolean = false
+    ) {
         if (text.isBlank()) return
         val settings = AgySettingsState.getInstance()
         val manager = TerminalToolWindowManager.getInstance(project)
@@ -73,18 +81,49 @@ class AgyTerminalService(private val project: Project) {
 
         val existingContent = findAgyContent(manager, settings.terminalTabTitle)
         if (existingContent != null) {
-            toolWindow?.activate {
-                manager.toolWindow?.contentManager?.setSelectedContent(existingContent, true)
-                val widget = TerminalToolWindowManager.getWidgetByContent(existingContent)
-                if (widget is ShellTerminalWidget) {
-                    writeTextAsPaste(widget, text)
-                }
-            }
+            sendToExistingContent(manager, toolWindow, existingContent, text, focusTerminal, autoSubmit)
             return
         }
 
         if (!settings.autoStartIfNotRunning) return
+        launchAndSendWhenReady(manager, settings, text, autoSubmit)
+    }
 
+    /**
+     * 向已存在的 Antigravity 终端标签页写入文本；按 focusTerminal 决定是否激活终端工具窗口。
+     */
+    private fun sendToExistingContent(
+        manager: TerminalToolWindowManager,
+        toolWindow: ToolWindow?,
+        existingContent: Content,
+        text: String,
+        focusTerminal: Boolean,
+        autoSubmit: Boolean
+    ) {
+        val widget = TerminalToolWindowManager.getWidgetByContent(existingContent) as? ShellTerminalWidget
+            ?: return
+        if (focusTerminal && toolWindow != null) {
+            toolWindow.activate {
+                manager.toolWindow?.contentManager?.setSelectedContent(existingContent, true)
+                deliverPayload(widget, text, autoSubmit)
+            }
+            return
+        }
+        if (toolWindow != null && toolWindow.isVisible) {
+            manager.toolWindow?.contentManager?.setSelectedContent(existingContent, false)
+        }
+        deliverPayload(widget, text, autoSubmit)
+    }
+
+    /**
+     * 新建 Antigravity 终端并启动 CLI，在后台轮询直到主提示符就绪（或超时兜底）后再写入文本。
+     */
+    private fun launchAndSendWhenReady(
+        manager: TerminalToolWindowManager,
+        settings: AgySettingsState,
+        text: String,
+        autoSubmit: Boolean
+    ) {
         val workingDir = project.basePath ?: System.getProperty("user.home")
         val metricsService = AgyMetricsService.getInstance(project)
         metricsService.suppressStartupWindow()
@@ -96,14 +135,73 @@ class AgyTerminalService(private val project: Project) {
         try {
             widget.executeCommand(fullCommand)
             ApplicationManager.getApplication().executeOnPooledThread {
-                Thread.sleep(1200)
+                val shouldDeliver = waitForTerminalReady(widget)
+                if (!shouldDeliver || project.isDisposed) return@executeOnPooledThread
                 ApplicationManager.getApplication().invokeLater {
-                    writeTextAsPaste(widget, text)
+                    if (!project.isDisposed) {
+                        deliverPayload(widget, text, autoSubmit)
+                    }
                 }
             }
         } catch (e: IOException) {
             logger.warn("Failed to start agy and send text", e)
         }
+    }
+
+    /**
+     * 在后台线程轮询终端屏幕缓冲区，等待 `agy` 渲染出主输入提示符后返回 true；
+     * 若终端被关闭或项目释放则返回 false，超过最大等待时间则兜底返回 true。
+     */
+    private fun waitForTerminalReady(widget: ShellTerminalWidget): Boolean {
+        val deadlineMs = System.currentTimeMillis() + READY_TIMEOUT_MS
+        while (System.currentTimeMillis() < deadlineMs) {
+            if (project.isDisposed || !isWidgetAlive(widget)) {
+                return false
+            }
+            val screenLines = AgyMetricsService.readTerminalScreenLines(widget)
+            if (screenLines != null && AgyMetricsService.isAtMainPrompt(screenLines)) {
+                sleepQuietly(READY_SETTLE_DELAY_MS)
+                return !project.isDisposed && isWidgetAlive(widget)
+            }
+            sleepQuietly(READY_POLL_INTERVAL_MS)
+        }
+        return !project.isDisposed && isWidgetAlive(widget)
+    }
+
+    /**
+     * 判断目标终端控件是否仍保持活跃的 TTY 连接。
+     */
+    private fun isWidgetAlive(widget: ShellTerminalWidget): Boolean {
+        val connector = widget.ttyConnector
+        return connector == null || connector.isConnected
+    }
+
+    /**
+     * 静默休眠指定毫秒，响应线程中断。
+     */
+    private fun sleepQuietly(millis: Long) {
+        try {
+            Thread.sleep(millis)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+    }
+
+    /**
+     * 将文本写入终端输入框；若启用 autoSubmit，则在粘贴完成后短延迟发送回车提交，避免与粘贴结束控制序列粘包。
+     */
+    private fun deliverPayload(widget: ShellTerminalWidget, text: String, autoSubmit: Boolean) {
+        writeTextAsPaste(widget, text)
+        if (!autoSubmit) return
+        AppExecutorUtil.getAppScheduledExecutorService().schedule(
+            {
+                if (!project.isDisposed && isWidgetAlive(widget)) {
+                    writeRawToTty(widget, "\r")
+                }
+            },
+            AUTO_SUBMIT_DELAY_MS,
+            TimeUnit.MILLISECONDS
+        )
     }
 
     /**
@@ -228,6 +326,18 @@ class AgyTerminalService(private val project: Project) {
 
         /** 终端 Bracketed Paste 结束控制序列 */
         private const val BRACKETED_PASTE_END = "\u001B[201~"
+
+        /** 自动拉起 CLI 时检测主提示符就绪的轮询间隔（毫秒） */
+        private const val READY_POLL_INTERVAL_MS = 150L
+
+        /** 自动拉起 CLI 后检测到主提示符的稳定缓冲时长（毫秒） */
+        private const val READY_SETTLE_DELAY_MS = 150L
+
+        /** 自动拉起 CLI 的最长就绪等待时间（毫秒），超时后兜底写入 */
+        private const val READY_TIMEOUT_MS = 8000L
+
+        /** 粘贴文本与自动回车提交之间的间隔时长（毫秒），避免控制序列粘包 */
+        private const val AUTO_SUBMIT_DELAY_MS = 80L
 
         /**
          * 获取项目级的终端管理服务实例。

@@ -25,6 +25,17 @@
                 id="com.github.agylauncher.settings.AgySettingsConfigurable"
                 key="configurable.AgySettings.displayName"
                 bundle="messages.AgyBundle"/>
+        <intentionAction>
+            <language/>
+            <className>com.github.agylauncher.intentions.FixDiagnosticWithAgyIntention</className>
+            <bundleName>messages.AgyBundle</bundleName>
+            <categoryKey>intention.AgyLauncher.category</categoryKey>
+            <skipBeforeAfter>true</skipBeforeAfter>
+        </intentionAction>
+        <consoleActionsPostProcessor
+                implementation="com.github.agylauncher.terminal.AgyConsoleActionsPostProcessor"/>
+        <postStartupActivity
+                implementation="com.github.agylauncher.terminal.AgyTerminalPopupStartupActivity"/>
     </extensions>
 
     <actions>
@@ -53,13 +64,41 @@
             <keyboard-shortcut keymap="$default" first-keystroke="alt shift D"/>
         </action>
 
+        <action id="AgyLauncher.SendAllFileDiagnostics"
+                class="com.github.agylauncher.actions.SendAllFileDiagnosticsToAgyAction"
+                icon="com.github.agylauncher.icons.AgyIcons.Agy">
+            <add-to-group group-id="EditorPopupMenu" anchor="after" relative-to-action="AgyLauncher.SendDiagnostic"/>
+            <add-to-group group-id="EditorTabPopupMenu" anchor="after" relative-to-action="AgyLauncher.SendFileReference"/>
+        </action>
+
+        <action id="AgyLauncher.AskAgy"
+                class="com.github.agylauncher.actions.AskAgyAction"
+                icon="com.github.agylauncher.icons.AgyIcons.Agy">
+            <add-to-group group-id="EditorPopupMenu" anchor="after" relative-to-action="AgyLauncher.SendAllFileDiagnostics"/>
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="after" relative-to-action="AgyLauncher.SendFileReference"/>
+            <add-to-group group-id="EditorTabPopupMenu" anchor="after" relative-to-action="AgyLauncher.SendAllFileDiagnostics"/>
+            <keyboard-shortcut keymap="$default" first-keystroke="alt shift Q"/>
+        </action>
+
+        <action id="AgyLauncher.SendConsoleLog"
+                class="com.github.agylauncher.actions.SendConsoleLogToAgyAction"
+                icon="com.github.agylauncher.icons.AgyIcons.Agy">
+            <add-to-group group-id="ConsoleEditorPopupMenu" anchor="last"/>
+            <add-to-group group-id="ConsoleView.PopupMenu" anchor="last"/>
+            <add-to-group group-id="Terminal.OutputContextMenu" anchor="last"/>
+            <add-to-group group-id="Terminal.PromptContextMenu" anchor="last"/>
+            <keyboard-shortcut keymap="$default" first-keystroke="alt shift L"/>
+        </action>
+
         <group id="AgyLauncher.ToolsMenu"
                popup="true"
                icon="com.github.agylauncher.icons.AgyIcons.Agy">
             <add-to-group group-id="ToolsMenu" anchor="last"/>
             <reference ref="AgyLauncher.Launch"/>
+            <reference ref="AgyLauncher.AskAgy"/>
             <reference ref="AgyLauncher.SendFileReference"/>
             <reference ref="AgyLauncher.SendDiagnostic"/>
+            <reference ref="AgyLauncher.SendAllFileDiagnostics"/>
         </group>
     </actions>
 </idea-plugin>

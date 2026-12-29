@@ -1218,6 +1218,34 @@ class AgyMetricsService(private val project: Project) : Disposable {
         }
 
         /**
+         * 读取指定终端当前可视屏幕缓冲区内容（裁掉末尾空白与空行），供启动就绪检测复用。
+         */
+        internal fun readTerminalScreenLines(widget: ShellTerminalWidget): List<String>? {
+            val buffer = try {
+                widget.terminalTextBuffer
+            } catch (_: Exception) {
+                return null
+            }
+
+            val result = mutableListOf<String>()
+            buffer.lock()
+            try {
+                val screenStorage = buffer.screenLinesStorage
+                val screenSize = screenStorage.size
+                for (i in 0 until screenSize) {
+                    result.add(screenStorage.get(i).text.trimEnd())
+                }
+            } finally {
+                buffer.unlock()
+            }
+
+            while (result.isNotEmpty() && result.last().isEmpty()) {
+                result.removeAt(result.lastIndex)
+            }
+            return result
+        }
+
+        /**
          * 判断当前是否位于主输入界面（底部存在 `? for shortcuts` 且未打开 `esc Close` / `↑/↓ Scroll` 弹层）。
          */
         internal fun isAtMainPrompt(lines: List<String>): Boolean {

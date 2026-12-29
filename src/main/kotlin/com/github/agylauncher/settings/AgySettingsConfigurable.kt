@@ -63,6 +63,10 @@ class AgySettingsConfigurable : BoundConfigurable(AgyBundle.message("configurabl
                 checkBox(AgyBundle.message("settings.ref.autoStartIfNotRunning"))
                     .bindSelected(settings::autoStartIfNotRunning)
             }
+            row {
+                checkBox(AgyBundle.message("settings.ref.focusTerminalOnSend"))
+                    .bindSelected(settings::focusTerminalOnSend)
+            }
         }
 
         group(AgyBundle.message("settings.group.statusBarMonitor")) {
